@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useStore, resultBadge, initial } from '../store'
 import { TopBar } from '../Layout'
+import { UploadButton } from '../Upload'
 import { Search, Doc, Building, Download, Chevron, Check, Plus } from '../icons'
 
 const STATUS = ['구직중', '취업', '보류']
@@ -37,7 +38,7 @@ export function Students() {
 
 export function Student() {
   const { id } = useParams()
-  const { state, companies, setStudentStatus, notify } = useStore()
+  const { state, companies, setStudentStatus, notify, addResume } = useStore()
   const s = state.students.find((x) => x.id === id)
   if (!s) return <div className="page"><TopBar title="수강생" /><div className="empty">수강생을 찾을 수 없어요</div></div>
   const cById = Object.fromEntries(companies.map((c) => [c.id, c]))
@@ -62,10 +63,10 @@ export function Student() {
       </div>
       <div className="pc-cols">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div className="sec"><span className="t">이력서</span><button className="btn sm tint" style={{ color: 'var(--pink-ink)', borderColor: 'var(--pink-line)' }} onClick={() => notify('프로토타입: 파일 업로드는 Firebase 연결 후')}>+ 업로드</button></div>
+          <div className="sec"><span className="t">이력서</span><UploadButton path={`students/${s.id}/resumes`} accept=".pdf,.hwp,.hwpx,.doc,.docx" maxMB={50} className="btn sm tint" style={{ color: 'var(--pink-ink)', borderColor: 'var(--pink-line)' }} onDone={(r) => addResume(s.id, { name: r.name, url: r.url, size: r.size, path: r.path, date: r.date, latest: true })} /></div>
           <div className="list" style={{ background: 'var(--pink)' }}>
             {(s.resumes.length ? s.resumes : [{ name: `${s.name}_이력서_v1.pdf`, date: '등록 예정', latest: true }]).map((r, i) => (
-              <a key={i} href="#resume" className="row">
+              <a key={i} href={r.url || '#resume'} target={r.url ? '_blank' : undefined} rel="noreferrer" className="row" onClick={(e) => { if (!r.url) { e.preventDefault(); notify('아직 파일이 없어요 — 위에서 업로드하세요') } }}>
                 <div className="tile" style={{ background: i === 0 ? '#FEF9C3' : 'var(--line-2)' }}><Doc fill="#FFFFFF" /></div>
                 <div className="body"><div className="ttl">{r.name}</div><div className="sub">{r.date}{i === 0 ? ' · 최신' : ''}</div></div>
                 <Download width="18" height="18" color="var(--pink-ink)" />

@@ -6,6 +6,7 @@ import { Home, Company } from './pages/Companies'
 import { Students, Student, Interview } from './pages/Students'
 import { Projects, Project, ProjectPlan, ProjectDeploy, ProjectVideo, ProjectNew } from './pages/Projects'
 import { Upload, Settings } from './pages/Misc'
+import { Questions, QuestionNew, QuestionDetail } from './pages/Questions'
 
 export default function App() {
   return (
@@ -20,6 +21,9 @@ export default function App() {
             <Route path="/students" element={<Students />} />
             <Route path="/student/:id" element={<Student />} />
             <Route path="/interview/:id" element={<Interview />} />
+            <Route path="/questions" element={<Questions />} />
+            <Route path="/questions/new" element={<QuestionNew />} />
+            <Route path="/questions/:id" element={<QuestionDetail />} />
             <Route path="/projects" element={<Projects />} />
             <Route path="/project/new" element={<ProjectNew />} />
             <Route path="/project/:id" element={<Project />} />

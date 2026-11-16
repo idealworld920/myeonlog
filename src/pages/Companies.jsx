@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useStore, resultBadge, initial } from '../store'
 import { TopBar } from '../Layout'
+import { CompanySheets } from './Questions'
 import { Building, Gear, Search, Filter, Chevron, FolderUp } from '../icons'
 
 const todayLabel = () => {
@@ -118,6 +119,7 @@ export function Company() {
             ) })}
             {ivs.length === 0 && <div className="empty">아직 면접 기록이 없어요</div>}
           </div>
+          <CompanySheets companyId={c.id} />
           <div className="sec"><span className="t">담당자 메모</span><span className="r">담당자만 봄</span></div>
           <div className="field"><textarea rows={3} placeholder="이 회사에 대해 기억할 것" defaultValue={state.memos[memoKey] || ''} onBlur={(e) => { setMemo(memoKey, e.target.value); notify('메모 저장됨') }} /></div>
           <div className="sticky-actions">

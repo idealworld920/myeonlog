@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link, useParams, useNavigate } from 'react-router-dom'
 import { useStore, initial } from '../store'
 import { TopBar } from '../Layout'
+import { UploadButton, DropZone } from '../Upload'
+import { fmtSize } from '../store'
 import { Search, Team, Person, Doc, Slides, Globe, Code, Arch, Video, Chevron, Download, Play, Lock, Plus } from '../icons'
 
 const has = (p) => ({ plan: p.plans?.length > 0, deploy: !!p.deploy || p.deployDocs?.length > 0, video: p.videos?.length > 0 })
@@ -104,39 +106,48 @@ export function Project() {
 }
 
 const FileRow = ({ f, by, color, Icon }) => (
-  <a href="#file" className="row">
+  <a href={f.url || '#file'} target={f.url ? '_blank' : undefined} rel="noreferrer" className="row" onClick={(e) => { if (!f.url) e.preventDefault() }}>
     <div className="tile" style={{ background: 'var(--card-bg)' }}><Icon fill="#FEF9C3" /></div>
-    <div className="body"><div className="ttl" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</div><div className="sub">{f.meta} · {f.date} · {by}</div></div>
+    <div className="body"><div className="ttl" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{f.name}</div><div className="sub">{f.meta || (f.size ? fmtSize(f.size) : '')} · {f.date} · {by}</div></div>
     <Download width="18" height="18" color={color} />
   </a>
 )
 
 export function ProjectPlan() {
-  const { p, sById } = useProject(); const { addAsset, notify } = useStore(); const nav = useNavigate()
+  const { p, sById } = useProject(); const { addAsset, state } = useStore(); const nav = useNavigate()
   if (!p) return null
-  const upload = () => { addAsset(p.id, 'plans', { id: 'f' + Date.now(), name: `${p.title}_기획서_v${(p.plans.length || 0) + 1}.pdf`, meta: '업로드 예정', date: new Date().toISOString().slice(0, 10).replaceAll('-', '.'), by: p.members[0].studentId }); notify('프로토타입: 파일명만 등록됨') }
+  const onDone = (r) => addAsset(p.id, 'plans', { id: 'f' + Date.now(), name: r.name, url: r.url, size: r.size, path: r.path, meta: fmtSize(r.size), date: r.date, by: p.members[0]?.studentId, byName: state.user?.name })
   return (
     <div className="page">
-      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title="기획서" /><button className="btn sm" style={{ background: 'var(--amber)' }} onClick={upload}>+ 업로드</button></div>
+      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title="기획서" /><UploadButton path={`projects/${p.id}/plans`} accept=".pdf,.ppt,.pptx,.hwp,.hwpx,.doc,.docx,.zip" maxMB={200} style={{ background: 'var(--amber)' }} onDone={onDone} /></div>
+      <DropZone path={`projects/${p.id}/plans`} accept=".pdf,.ppt,.pptx,.hwp,.hwpx,.doc,.docx,.zip" maxMB={200} onDone={onDone} hint="PDF · PPT · 한글 · 워드 · ZIP, 파일당 200MB" />
       {p.planSummary && <div className="card" style={{ background: 'var(--yellow)', padding: '14px 16px' }}><div style={{ fontSize: 'calc(13px * var(--fs))', fontWeight: 600, color: 'var(--mute)', marginBottom: 6 }}>한 줄 요약</div><div style={{ fontSize: 'calc(14px * var(--fs))', lineHeight: 1.55, color: 'var(--ink-2)' }}>{p.planSummary}</div></div>}
       <div className="sec"><span className="t">파일</span><span className="r">{p.plans.length}개 · 최신순</span></div>
       <div className="list" style={{ background: 'var(--yellow)' }}>
-        {p.plans.map((f) => <FileRow key={f.id} f={f} by={sById[f.by]?.name || ''} color="var(--yellow-ink)" Icon={f.name.endsWith('.pptx') ? Slides : Doc} />)}
+        {p.plans.map((f) => <FileRow key={f.id} f={f} by={f.byName || sById[f.by]?.name || ''} color="var(--yellow-ink)" Icon={/\.pptx?$/i.test(f.name) ? Slides : Doc} />)}
         {p.plans.length === 0 && <div className="empty">아직 올라온 기획서가 없어요</div>}
       </div>
-      <div className="note">PDF · PPT · 한글 · 워드, 파일당 50MB까지. 올린 사람과 날짜가 자동 기록되고, 같은 이름은 새 버전으로 쌓여요.</div>
+      <div className="note">올린 사람과 날짜가 자동 기록되고, 같은 이름은 새 버전으로 쌓여요. 업로드 중에는 진행률이 표시되며 끊겨도 이어서 올라가요.</div>
       <div className="sticky-actions"><button className="btn ghost" style={{ flex: 1 }} onClick={() => nav(`/project/${p.id}`)}>프로젝트로</button><button className="btn" style={{ flex: 1 }} onClick={() => nav(`/project/${p.id}/deploy`)}>배포 자료 →</button></div>
     </div>
   )
 }
 
 export function ProjectDeploy() {
-  const { p, sById } = useProject(); const { notify } = useStore(); const nav = useNavigate()
+  const { p, sById } = useProject(); const { notify, addAsset, setProject, state } = useStore(); const nav = useNavigate()
+  const [edit, setEdit] = useState(false); const [url, setUrl] = useState(p?.deploy?.url || ''); const [repo, setRepo] = useState(p?.deploy?.repo || '')
   if (!p) return null
   const d = p.deploy
+  const saveLinks = () => { setProject(p.id, { deploy: { ...(d || { status: '운영 중', commits: 0, env: null }), url: url.trim(), repo: repo.trim() } }); setEdit(false); notify('배포 주소 저장됨') }
+  const onDone = (r) => addAsset(p.id, 'deployDocs', { id: 'f' + Date.now(), name: r.name, url: r.url, size: r.size, path: r.path, meta: fmtSize(r.size), date: r.date, byName: state.user?.name })
   return (
     <div className="page">
-      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title="배포 자료" /><button className="btn sm" style={{ background: '#0D9488' }} onClick={() => notify('프로토타입: 주소 등록은 다음 단계')}>+ 추가</button></div>
+      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title="배포 자료" /><button className="btn sm" style={{ background: '#0D9488' }} onClick={() => setEdit((v) => !v)}>{edit ? '닫기' : (d ? '주소 수정' : '+ 주소 등록')}</button></div>
+      {edit && <div className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+        <div className="field"><label>배포 주소</label><input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." /></div>
+        <div className="field"><label>GitHub 저장소</label><input value={repo} onChange={(e) => setRepo(e.target.value)} placeholder="https://github.com/..." /></div>
+        <button className="btn" onClick={saveLinks} disabled={!url && !repo}>저장</button>
+      </div>}
       {d ? (
         <div className="card" style={{ background: 'var(--mint)', padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><span style={{ fontSize: 'calc(13px * var(--fs))', fontWeight: 600, color: 'var(--mute)' }}>배포 주소</span><span className="badge b-green" style={{ fontSize: 'calc(11px * var(--fs))', fontWeight: 600 }}>● {d.status} · 오늘 05:00 확인</span></div>
@@ -147,9 +158,10 @@ export function ProjectDeploy() {
       <div className="sec"><span className="t">저장소 · 문서</span><span className="r">{(d ? 1 : 0) + p.deployDocs.length}개</span></div>
       <div className="list" style={{ background: 'var(--mint)' }}>
         {d?.repo && <a href={d.repo} target="_blank" rel="noreferrer" className="row"><div className="tile" style={{ background: 'var(--card-bg)' }}><Code /></div><div className="body"><div className="ttl">GitHub 저장소</div><div className="sub">{d.repo.replace('https://', '')} · 커밋 {d.commits}</div></div><span style={{ fontSize: 'calc(12px * var(--fs))', color: 'var(--mint-ink)', fontWeight: 600 }}>열기 ↗</span></a>}
-        {p.deployDocs.map((f) => <FileRow key={f.id} f={f} by={sById[f.by]?.name || ''} color="var(--mint-ink)" Icon={Arch} />)}
+        {p.deployDocs.map((f) => <FileRow key={f.id} f={f} by={f.byName || sById[f.by]?.name || ''} color="var(--mint-ink)" Icon={Arch} />)}
         {!d?.repo && p.deployDocs.length === 0 && <div className="empty">저장소·문서가 없어요</div>}
       </div>
+      <DropZone path={`projects/${p.id}/deploy`} maxMB={200} onDone={onDone} hint="배포 가이드 · 아키텍처 문서 · 스크린샷 (200MB)" />
       {d?.env && <>
         <div className="sec"><span className="t">배포 환경</span></div>
         <div className="card" style={{ padding: '4px 16px' }}>{d.env.map(([k, v]) => <div key={k} style={{ display: 'flex', justifyContent: 'space-between', padding: '11px 0', borderBottom: '1px solid var(--line-2)', fontSize: 'calc(14px * var(--fs))' }}><span style={{ color: 'var(--mute)' }}>{k}</span><span style={{ fontWeight: 500 }}>{v}</span></div>)}</div>
@@ -161,18 +173,23 @@ export function ProjectDeploy() {
 }
 
 export function ProjectVideo() {
-  const { p, sById } = useProject(); const { notify } = useStore(); const nav = useNavigate()
+  const { p, sById } = useProject(); const { notify, addAsset, state } = useStore(); const nav = useNavigate()
+  const [cur, setCur] = useState(0)
   if (!p) return null
-  const v = p.videos[0]
+  const v = p.videos[cur] || p.videos[0]
+  const onDone = (r) => { addAsset(p.id, 'videos', { id: 'v' + Date.now(), name: r.name, url: r.url, size: r.size, path: r.path, length: fmtSize(r.size), date: r.date, byName: state.user?.name, chapters: null }); setCur(0) }
   return (
     <div className="page">
-      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title={<>시연영상 <Internal /></>} /><button className="btn sm" style={{ background: '#7C3AED' }} onClick={() => notify('프로토타입: 영상 업로드는 다음 단계')}>+ 업로드</button></div>
+      <div className="topbar"><TopBar title="" back={`/project/${p.id}`} /><Header p={p} title={<>시연영상 <Internal /></>} /><UploadButton path={`projects/${p.id}/videos`} accept="video/*" maxMB={2000} style={{ background: '#7C3AED' }} onDone={onDone} /></div>
       {v ? (
         <div className="list" style={{ background: 'var(--lav)' }}>
-          <div className="video"><span className="tag">{v.name} · {v.length}</span><button className="play" aria-label="재생" onClick={() => notify('프로토타입: 영상 파일 연결 전')}><Play width="28" height="28" color="#fff" /></button><div className="bar"><i /></div></div>
-          <div style={{ padding: '12px 14px', fontSize: 'calc(12px * var(--fs))', color: 'var(--mute)', lineHeight: 1.5 }}>{v.date} · {sById[v.by]?.name} 업로드 · 기관 담당자와 팀원만 재생돼요</div>
+          {v.url ? <video src={v.url} controls preload="metadata" playsInline style={{ width: '100%', maxHeight: 420, background: '#000', borderRadius: '16px 16px 0 0', display: 'block' }} />
+            : <div className="video"><span className="tag">{v.name} · {v.length}</span><button className="play" aria-label="재생" onClick={() => notify('영상 파일이 아직 연결되지 않았어요 — 위에서 업로드하세요')}><Play width="28" height="28" color="#fff" /></button><div className="bar"><i /></div></div>}
+          <div style={{ padding: '12px 14px', fontSize: 'calc(12px * var(--fs))', color: 'var(--mute)', lineHeight: 1.5 }}>{v.name} · {v.length} · {v.date} · {v.byName || sById[v.by]?.name} 업로드 · 기관 담당자와 팀원만 재생돼요</div>
         </div>
       ) : <div className="card empty">시연영상이 아직 없어요</div>}
+      {p.videos.length > 1 && <div className="chips">{p.videos.map((x, i) => <button key={x.id} className={'chip' + (i === cur ? ' on' : '')} onClick={() => setCur(i)}>{x.name.length > 18 ? x.name.slice(0, 18) + '…' : x.name}</button>)}</div>}
+      <DropZone path={`projects/${p.id}/videos`} accept="video/*" maxMB={2000} onDone={onDone} hint="MP4 · MOV · WebM, 파일당 2GB. 긴 영상은 업로드에 몇 분 걸릴 수 있어요" />
       {v?.chapters && <>
         <div className="sec"><span className="t">구간</span><button className="btn sm" style={{ background: 'transparent', color: 'var(--lav-ink)', padding: 0, height: 'auto' }} onClick={() => notify('프로토타입')}>+ 구간 추가</button></div>
         <div className="list" style={{ background: 'var(--lav)' }}>{v.chapters.map(([t, l], i) => <a key={i} href="#ch" className="row" style={{ minHeight: 48 }}><span style={{ fontSize: 'calc(12px * var(--fs))', color: 'var(--lav-ink)', fontWeight: 700, width: 36 }}>{t}</span><div className="body"><div className="ttl" style={{ fontSize: 'calc(14px * var(--fs))' }}>{l}</div></div>{i === 0 && <Play width="16" height="16" color="var(--lav-ink)" />}</a>)}</div>

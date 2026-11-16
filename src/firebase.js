@@ -2,7 +2,8 @@
 // apiKey 등은 공개되어도 되는 값입니다(보안은 Firestore 규칙으로 관리).
 import { initializeApp } from 'firebase/app'
 import { getAuth } from 'firebase/auth'
-import { getFirestore } from 'firebase/firestore'
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager } from 'firebase/firestore'
+import { getStorage } from 'firebase/storage'
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyC_yDxXH3cei55RNymZinaGzh2X62cgib8',
@@ -14,10 +15,11 @@ export const firebaseConfig = {
 }
 
 export const FB_ENABLED = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId)
-let app = null, auth = null, db = null
+let app = null, auth = null, db = null, storage = null
 if (FB_ENABLED) {
   app = initializeApp(firebaseConfig)
   auth = getAuth(app)
-  db = getFirestore(app)
+  try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }) } catch { db = initializeFirestore(app, {}) }
+  storage = getStorage(app)
 }
-export { app, auth, db }
+export { app, auth, db, storage }
