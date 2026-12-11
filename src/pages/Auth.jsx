@@ -7,7 +7,7 @@ const ORG_DOMAINS = { 'ooacademy.co.kr': 'OO직업전문학교', 'company.co.kr'
 const pwOk = (pw) => ({ len: pw.length >= 8, special: /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pw) })
 
 export function Login() {
-  const { login, resetPassword, fbEnabled, notify } = useStore()
+  const { login, testLogin, resetPassword, fbEnabled, notify } = useStore()
   const notifyNeedEmail = () => notify('이메일을 먼저 입력해 주세요')
   const nav = useNavigate(); const loc = useLocation()
   const [busy, setBusy] = useState(false)
@@ -27,6 +27,8 @@ export function Login() {
         <button className="btn" type="submit" disabled={busy} style={{ marginTop: 8, height: 54, opacity: busy ? 0.6 : 1 }}>{busy ? '확인 중…' : '로그인'}</button>
         <a href="#reset" onClick={(e) => { e.preventDefault(); if (!email) return notifyNeedEmail(); resetPassword(email) }} style={{ textAlign: 'center', fontSize: 'calc(14px * var(--fs))', fontWeight: 500 }}>비밀번호를 잊으셨나요?</a>
         <Link to="/signup" className="btn" style={{ background: '#FFF3D5', color: 'var(--mute)', border: '1px solid var(--sky-200)', marginTop: 12, height: 54 }}>회원가입</Link>
+        <button type="button" className="btn" disabled={busy} style={{ background: 'var(--mint)', color: 'var(--mint-ink)', border: '1px solid var(--mint-line)', height: 50 }} onClick={async () => { setBusy(true); const ok = await testLogin(); setBusy(false); if (ok) nav('/', { replace: true }) }}>테스트 계정으로 둘러보기</button>
+        <div className="note" style={{ textAlign: 'center', marginTop: -4 }}>가입 없이 바로 들어가요 · 테스트 계정에서 바꾼 내용은 모두에게 보여요</div>
         <div className="note" style={{ textAlign: 'center' }}>{fbEnabled ? '기관 담당자 계정으로 로그인하세요' : '프로토타입: 아무 이메일로 로그인돼요 · 데이터는 이 브라우저에만 저장'}</div>
       </form>
     </div>

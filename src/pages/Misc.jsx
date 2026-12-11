@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useStore, initial } from '../store'
+import { useStore, initial, isTestUser } from '../store'
 import { TopBar } from '../Layout'
 import { Doc, Lock, Building, Moon, Lines, Logout, UserX, Chevron } from '../icons'
 
@@ -48,6 +48,7 @@ export function Settings() {
   const [pwOpen, setPwOpen] = useState(false); const [pw1, setPw1] = useState(''); const [pw2, setPw2] = useState('')
   const pwValid = pw1.length >= 8 && /[!@#$%^&*()_+\-=[\]{};':"\\|,.<>/?]/.test(pw1) && pw1 === pw2
   const u = state.user
+  const test = isTestUser(u)
   const seg = (val, opts, onPick, cls = '') => <div className={'seg ' + cls}>{opts.map(([k, l]) => <button key={k} className={val === k ? 'on' : ''} onClick={() => onPick(k)}>{l}</button>)}</div>
   const Toggle = ({ k, title, sub }) => (
     <label className="row" style={{ borderBottom: '1px solid rgba(255,255,255,.7)' }}>
@@ -61,12 +62,12 @@ export function Settings() {
       <TopBar title="" back="/" right={<div style={{ fontSize: 'calc(22px * var(--fs))', fontWeight: 700, flex: 1 }}>환경설정</div>} />
       <div className="card" style={{ background: 'var(--lav)', padding: 16, display: 'flex', alignItems: 'center', gap: 14 }}>
         <div className="avatar" style={{ width: 48, height: 48, fontSize: 'calc(18px * var(--fs))', background: '#7C3AED', color: '#fff' }}>{initial(u.name)}</div>
-        <div style={{ flex: 1 }}><div style={{ fontSize: 'calc(17px * var(--fs))', fontWeight: 700 }}>{u.name}</div><div style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--mute)' }}>{u.email} · 담당자</div></div>
+        <div style={{ flex: 1 }}><div style={{ fontSize: 'calc(17px * var(--fs))', fontWeight: 700 }}>{u.name}</div><div style={{ fontSize: 'calc(13px * var(--fs))', color: 'var(--mute)' }}>{u.email} · {test ? '테스트 계정 (공용)' : '담당자'}</div></div>
         <button className="btn sm tint" style={{ color: 'var(--lav-ink)', borderColor: 'var(--lav-line)' }} onClick={() => notify('프로토타입')}>편집</button>
       </div>
       <div className="sec"><span className="t">계정</span></div>
       <div className="list" style={{ background: 'var(--mint)' }}>
-        <Row Icon={() => <Lock />} bg="var(--card-bg)" title="비밀번호 변경" sub={fbEnabled ? undefined : '프로토타입(로컬 모드)에서는 비밀번호가 없어요'} onClick={() => fbEnabled ? setPwOpen((v) => !v) : notify('프로토타입(로컬 모드)에서는 비밀번호가 없어요')} />
+        <Row Icon={() => <Lock />} bg="var(--card-bg)" title="비밀번호 변경" sub={fbEnabled ? undefined : '프로토타입(로컬 모드)에서는 비밀번호가 없어요'} onClick={() => test ? notify('공용 테스트 계정은 비밀번호를 바꿀 수 없어요') : fbEnabled ? setPwOpen((v) => !v) : notify('프로토타입(로컬 모드)에서는 비밀번호가 없어요')} />
         {pwOpen && <div style={{ padding: '4px 16px 14px', display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div className="field"><input type="password" placeholder="새 비밀번호 (8자 이상 + 특수문자)" value={pw1} onChange={(e) => setPw1(e.target.value)} /></div>
           <div className="field"><input type="password" placeholder="새 비밀번호 확인" value={pw2} onChange={(e) => setPw2(e.target.value)} /></div>
@@ -88,7 +89,7 @@ export function Settings() {
       <div className="sec"><span className="t">계정 관리</span></div>
       <div className="list" style={{ background: 'var(--peach)' }}>
         <Row Icon={() => <Logout />} bg="#FFEDD5" title="로그아웃" sub="이 기기에서만 로그아웃됩니다" onClick={async () => { await logout(); nav('/login') }} />
-        <Row Icon={() => <UserX />} bg="var(--red-bg)" title="회원탈퇴" sub="내 계정만 삭제되고, 기관 데이터는 남습니다" danger onClick={async () => { if (confirm(fbEnabled ? '정말 탈퇴할까요? 내 계정이 삭제됩니다.' : '정말 탈퇴할까요? (프로토타입: 이 브라우저 데이터만 초기화)')) { if (await deleteAccount()) nav('/login') } }} />
+        <Row Icon={() => <UserX />} bg="var(--red-bg)" title="회원탈퇴" sub="내 계정만 삭제되고, 기관 데이터는 남습니다" danger onClick={async () => { if (test) return notify('공용 테스트 계정은 탈퇴할 수 없어요 — 로그아웃만 해주세요'); if (confirm(fbEnabled ? '정말 탈퇴할까요? 내 계정이 삭제됩니다.' : '정말 탈퇴할까요? (프로토타입: 이 브라우저 데이터만 초기화)')) { if (await deleteAccount()) nav('/login') } }} />
       </div>
       <div className="note" style={{ textAlign: 'center' }}>면접로그 v0.1 프로토타입 · 이유정</div>
     </div>

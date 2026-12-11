@@ -31,7 +31,10 @@ const defaults = () => ({
 })
 
 const ORG = 'OO직업전문학교'
-const nameFromEmail = (email = '') => (email.split('@')[0] === 'hojun' ? '이호준' : email.split('@')[0])
+export const TEST_EMAIL = 'test@myeonlog.app'
+const TEST_PW = 'Myeonlog!2026'
+export const isTestUser = (u) => u?.email === TEST_EMAIL
+const nameFromEmail = (email = '') => (email === TEST_EMAIL ? '테스트 담당자' : email.split('@')[0] === 'hojun' ? '이호준' : email.split('@')[0])
 const ERR = {
   'auth/invalid-credential': '이메일 또는 비밀번호가 맞지 않아요',
   'auth/wrong-password': '비밀번호가 맞지 않아요',
@@ -159,6 +162,20 @@ export function StoreProvider({ children }) {
     login: async (email, pw) => {
       if (!FB_ENABLED) { patch(() => ({ user: { name: nameFromEmail(email), email, org: ORG } })); return true }
       try { await fbRef.current.A.signInWithEmailAndPassword(auth, email, pw); return true } catch (e) { notify(errMsg(e)); return false }
+    },
+    /** 가입 없이 둘러보는 공용 테스트 계정. 계정이 아직 없으면 자동으로 만든다. */
+    testLogin: async () => {
+      if (!FB_ENABLED) { patch(() => ({ user: { name: '테스트 담당자', email: TEST_EMAIL, org: ORG } })); return true }
+      const { A } = fbRef.current || {}
+      if (!A) { notify('잠시 후 다시 눌러주세요'); return false }
+      try { await A.signInWithEmailAndPassword(auth, TEST_EMAIL, TEST_PW); return true }
+      catch (e) {
+        if (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential') {
+          try { const cred = await A.createUserWithEmailAndPassword(auth, TEST_EMAIL, TEST_PW); await A.updateProfile(cred.user, { displayName: '테스트 담당자' }); return true }
+          catch (e2) { notify(e2.code === 'auth/email-already-in-use' ? '테스트 계정 비밀번호가 바뀐 것 같아요 — 관리자에게 문의' : errMsg(e2)); return false }
+        }
+        notify(errMsg(e)); return false
+      }
     },
     signup: async (name, email, pw) => {
       if (!FB_ENABLED) { patch(() => ({ user: { name, email, org: ORG } })); return true }
